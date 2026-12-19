@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sniffBmff, analyzeBmff, cleanBmff, analyzeHeic, cleanHeic, readBox, childBoxes } from './bmff-core.js';
-import { buildMp4, buildHeic, box, fullbox, iinfBox, ilocBox, ftypBox, bytesOf } from './fixtures-bmff.js';
+import { buildMp4, buildFmp4, buildHeic, box, fullbox, iinfBox, ilocBox, ftypBox, bytesOf } from './fixtures-bmff.js';
 import { concatBytes } from './zip-core.js';
 
 const keys = (found) => found.map((f) => f.key).sort();
@@ -165,4 +165,129 @@ test('HEIC: falls back to report-only when the Exif extent cannot be erased safe
   assert.equal(mode, 'detect-only');
   assert.deepEqual(notes, ['heic-detect-only']);
   assert.deepEqual([...clean], [...heic]);
+});
+
+test('MP4: top-level udta metadata is detected and removed', () => {
+  const mp4 = buildMp4({
+    payload: PAYLOAD, udta: null,
+    topUdta: { xyz: '+37.5665+126.9780/', mak: 'Apple', mod: 'iPhone 15 Pro', author: 'Hong Gildong' },
+  });
+  const before = analyzeBmff(mp4).found;
+  assert.ok(keys(before).includes('gps'));
+  assert.ok(keys(before).includes('device'));
+  assert.ok(keys(before).includes('author'));
+  const { bytes: clean, mode, notes } = cleanBmff(mp4, {});
+  assert.equal(mode, 'lossless');
+  assert.deepEqual(notes, []);
+  assert.deepEqual(keys(analyzeBmff(clean).found), []);
+  assert.equal(top(clean).some((b) => b.type === 'udta'), false);
+  const offsets = stcoOffsets(clean);
+  assert.deepEqual([...clean.subarray(offsets[0], offsets[0] + PAYLOAD.length)], [...PAYLOAD]);
+});
+
+test('MP4: XMP uuid is reported separately from C2PA and removed; C2PA option still decides C2PA', () => {
+  const xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:Description xmp:CreatorTool="Camera App" dc:creator="Jane Doe" exif:GPSLatitude="35,34.0N" exif:GPSLongitude="129,4.5E"/></x:xmpmeta>';
+  const mp4 = buildMp4({ payload: PAYLOAD, udta: null, xmpUuid: xml });
+  const before = analyzeBmff(mp4).found;
+  assert.ok(keys(before).includes('xmp'));
+  assert.ok(keys(before).includes('c2pa'));
+  assert.match(before.find((f) => f.key === 'xmp').detail, /uuid/i);
+  assert.match(before.find((f) => f.key === 'c2pa').detail, /C2PA/);
+
+  const cleaned = cleanBmff(mp4, {}).bytes;
+  assert.deepEqual(keys(analyzeBmff(cleaned).found), []);
+  assert.equal(top(cleaned).some((b) => b.type === 'uuid'), false);
+
+  const keptC2pa = cleanBmff(mp4, { removeC2PA: false }).bytes;
+  assert.deepEqual(keys(analyzeBmff(keptC2pa).found), ['c2pa']);
+  assert.equal(top(keptC2pa).filter((b) => b.type === 'uuid').length, 1);
+});
+
+function readFmp4Offsets(bytes) {
+  const boxes = top(bytes);
+  const sidx = boxes.find((b) => b.type === 'sidx');
+  const moof = boxes.find((b) => b.type === 'moof');
+  const mdat = boxes.find((b) => b.type === 'mdat');
+  const mfra = boxes.find((b) => b.type === 'mfra');
+  assert.ok(sidx && moof && mdat && mfra, 'all fragmented boxes present');
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const sidxFirst = dv.getUint32(sidx.dataStart + 16, false);
+  const sidxCount = dv.getUint16(sidx.dataStart + 22, false);
+  const sidxRefSize = dv.getUint32(sidx.dataStart + 24, false) & 0x7fffffff;
+  const traf = childBoxes(bytes, moof).find((b) => b.type === 'traf');
+  const trun = childBoxes(bytes, traf).find((b) => b.type === 'trun');
+  const trunOffset = dv.getInt32(trun.dataStart + 8, false);
+  const tfra = childBoxes(bytes, mfra).find((b) => b.type === 'tfra');
+  const tfraMoofOffset = dv.getUint32(tfra.dataStart + 20, false);
+  return {
+    boxes, sidx, moof, mdat, mfra, sidxFirst, sidxCount, sidxRefSize, trunOffset, tfraMoofOffset,
+    sidxTarget: sidx.end + sidxFirst,
+    trunTarget: moof.start + trunOffset,
+  };
+}
+
+test('fMP4: moof/trun, sidx and mfra offsets are corrected after box removal', () => {
+  const payload = bytesOf('FRAGMENTED-PAYLOAD-FOR-OFFSET-CHECK');
+  const fmp4 = buildFmp4({ payload });
+  assert.ok(keys(analyzeBmff(fmp4).found).includes('gps'));
+  const before = readFmp4Offsets(fmp4);
+  assert.equal(before.trunTarget, before.mdat.dataStart, 'fixture trun points at mdat payload');
+  assert.equal(before.sidxTarget, before.moof.start, 'fixture sidx points at moof');
+  assert.equal(before.sidxRefSize, before.mdat.end - before.moof.start);
+
+  const { bytes: clean, mode, notes } = cleanBmff(fmp4, {});
+  assert.equal(mode, 'lossless');
+  assert.deepEqual(notes, []);
+  assert.deepEqual(keys(analyzeBmff(clean).found), []);
+  assert.ok(clean.length < fmp4.length);
+
+  const after = readFmp4Offsets(clean);
+  assert.deepEqual(after.boxes.map((b) => b.type), ['ftyp', 'sidx', 'moov', 'moof', 'mdat', 'mfra']);
+  assert.equal(after.boxes[after.boxes.length - 1].end, clean.length, 'box parsing reaches end of file');
+  assert.equal(after.sidxCount, 1);
+  assert.equal(after.sidxTarget, after.moof.start, 'sidx first_offset follows moved moof');
+  assert.equal(after.sidxRefSize, after.mdat.end - after.moof.start, 'sidx reference size excludes removed meta');
+  assert.equal(after.trunTarget, after.mdat.dataStart, 'trun data_offset follows moved mdat');
+  assert.equal(after.tfraMoofOffset, after.moof.start, 'tfra moof_offset follows moved moof');
+  assert.deepEqual([...clean.subarray(after.trunTarget, after.trunTarget + payload.length)], [...payload]);
+});
+
+test('fMP4: unparseable moof returns the original file with an honest report note', () => {
+  const fmp4 = buildFmp4({});
+  const broken = fmp4.slice();
+  let at = -1;
+  for (let i = 0; i + 4 <= broken.length; i++) {
+    if (broken[i] === 0x74 && broken[i + 1] === 0x66 && broken[i + 2] === 0x68 && broken[i + 3] === 0x64) { at = i; break; }
+  }
+  assert.ok(at > 0);
+  broken[at + 3] = 0x58; // tfhd -> tfhX
+  const result = cleanBmff(broken, {});
+  assert.equal(result.mode, 'detect-only');
+  assert.deepEqual(result.notes, ['bmff-unpatched']);
+  assert.deepEqual([...result.bytes], [...broken], 'original bytes are returned unchanged');
+});
+
+test('HEIC: cleanHeic honours removeC2PA and removeICC options', () => {
+  const c2paData = bytesOf('C2PA-HEIC-MANIFEST');
+  const iccData = bytesOf('ICC-PROFILE-DATA');
+  const heic = buildHeic({ xmp: '<x:xmpmeta><rdf:Description dc:creator="Jane"/></x:xmpmeta>', c2pa: c2paData, icc: iccData });
+  assert.deepEqual(keys(analyzeHeic(heic).found), ['author', 'c2pa', 'datetime', 'device', 'gps', 'icc', 'software', 'xmp']);
+
+  const defaultClean = cleanHeic(heic, {});
+  assert.equal(defaultClean.mode, 'zeroed');
+  assert.deepEqual(keys(analyzeHeic(defaultClean.bytes).found), ['icc'], 'C2PA removed by default, ICC kept');
+
+  const keepBoth = cleanHeic(heic, { removeC2PA: false, removeICC: false });
+  assert.equal(keepBoth.mode, 'zeroed');
+  assert.deepEqual(keys(analyzeHeic(keepBoth.bytes).found), ['c2pa', 'icc']);
+  const idxC2pa = heic.findIndex((v, i) => i + c2paData.length <= heic.length && c2paData.every((d, k) => heic[i + k] === d));
+  assert.ok(idxC2pa > 0);
+  assert.deepEqual([...keepBoth.bytes.subarray(idxC2pa, idxC2pa + c2paData.length)], [...c2paData]);
+
+  const keepC2paRemoveIcc = cleanHeic(heic, { removeC2PA: false, removeICC: true });
+  assert.deepEqual(keys(analyzeHeic(keepC2paRemoveIcc.bytes).found), ['c2pa']);
+
+  const removeAll = cleanHeic(heic, { removeC2PA: true, removeICC: true });
+  assert.deepEqual(keys(analyzeHeic(removeAll.bytes).found), []);
+  assert.equal(removeAll.bytes.length, heic.length);
 });

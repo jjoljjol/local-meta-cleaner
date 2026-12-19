@@ -45,6 +45,14 @@ test('processFile JPEG: before/after report with removed and kept counts', () =>
   assert.deepEqual(after.found.map((r) => r.key), ['icc']);
 });
 
+test('processFile reports kept Orientation and other removed EXIF items', () => {
+  const jpg = buildJpeg({ exif: { orientation: 6, make: 'Apple', gps: { lat: 37.5, lon: 127.0 } } });
+  const report = processFile('portrait.jpg', jpg, {});
+  assert.ok(report.notes.includes('orientation-kept'));
+  assert.equal(report.after.length, 0);
+  assert.ok(report.removed.some((r) => r.key === 'gps'));
+});
+
 test('processFile honours removeICC and C2PA=keep options', () => {
   const jpg = buildJpeg(jpegSpec);
   const strict = processFile('a.jpg', jpg, { removeICC: true });

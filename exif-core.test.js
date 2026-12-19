@@ -9,6 +9,7 @@ import {
   analyzeGif,
 } from './exif-core.js';
 import { crc32 } from './zip-core.js';
+import { parseExifPayload } from './tiff-core.js';
 import { buildJpeg, buildPng, buildWebp } from './fixtures-image.js';
 
 const keys = (found) => found.map((f) => f.key).sort();
@@ -148,4 +149,54 @@ test('GIF is detect-only (XMP comment is reported, bytes untouched)', () => {
   const gif = new Uint8Array([...Buffer.from('GIF89a'), 1, 0, 1, 0, 0, 0, 0, ...Buffer.from('XMP DataXMP'), 0x3b]);
   const { found } = analyzeGif(gif);
   assert.deepEqual(keys(found), ['xmp']);
+});
+
+test('JPEG: Orientation 6 is kept in a minimal APP1 and all other EXIF is removed', () => {
+  const jpg = buildJpeg({
+    exif: {
+      orientation: 6, make: 'Apple', model: 'iPhone 15 Pro', software: '17.1',
+      datetime: '2026:12:18 09:30:00', artist: 'Hong Gildong', gps: { lat: 37.5665, lon: 126.978 },
+    },
+    xmp,
+    comment: 'Taken at home',
+    c2pa: 'manifest-bytes',
+  });
+  const { bytes: clean, notes } = cleanJpeg(jpg, {});
+  assert.deepEqual(notes, ['orientation-kept']);
+  assert.deepEqual(keys(analyzeJpeg(clean).found), []);
+
+  const exifSegs = readJpegSegments(clean).filter((s) => s.marker === 0xe1 && s.payloadEnd - s.payloadStart >= 6);
+  assert.equal(exifSegs.length, 1, 'exactly one minimal EXIF APP1');
+  assert.equal(exifSegs[0].payloadEnd - exifSegs[0].payloadStart, 32, 'minimal Exif\0\0 + 26-byte TIFF');
+  const parsed = parseExifPayload(clean, exifSegs[0].payloadStart, exifSegs[0].payloadEnd);
+  assert.equal(parsed.orientation, 6);
+  assert.equal(parsed.gps, null);
+  assert.equal(parsed.make, '');
+  assert.equal(parsed.model, '');
+  assert.equal(parsed.software, '');
+  assert.equal(parsed.datetime, '');
+  assert.equal(parsed.artist, '');
+});
+
+test('JPEG: big-endian Orientation 8 is also kept in a minimal APP1', () => {
+  const jpg = buildJpeg({ exif: { le: false, orientation: 8, make: 'Canon', gps: { lat: 35.1, lon: 129.0 } } });
+  const { bytes: clean, notes } = cleanJpeg(jpg, {});
+  assert.deepEqual(notes, ['orientation-kept']);
+  assert.deepEqual(keys(analyzeJpeg(clean).found), []);
+  const seg = readJpegSegments(clean).find((s) => s.marker === 0xe1);
+  assert.ok(seg);
+  const parsed = parseExifPayload(clean, seg.payloadStart, seg.payloadEnd);
+  assert.equal(parsed.orientation, 8);
+  assert.equal(parsed.make, '');
+  assert.equal(parsed.gps, null);
+});
+
+test('JPEG: Orientation 1 or missing Orientation leaves no APP1 behind', () => {
+  for (const exif of [{ make: 'Apple', gps: { lat: 1, lon: 2 } }, { make: 'Apple', orientation: 1 }]) {
+    const jpg = buildJpeg({ exif, xmp, comment: 'note' });
+    const { bytes: clean, notes } = cleanJpeg(jpg, {});
+    assert.deepEqual(notes, []);
+    assert.deepEqual(keys(analyzeJpeg(clean).found), []);
+    assert.deepEqual(readJpegSegments(clean).map((s) => s.name), ['APP0', 'DQT', 'SOF0', 'DHT', 'SOS']);
+  }
 });

@@ -156,6 +156,30 @@ export function readJpegSegments(bytes) {
   return segs;
 }
 
+function minimalExifApp1(orientation, le) {
+  // Minimal TIFF: header + one IFD0 entry (Orientation, SHORT, 1) + next-IFD pointer.
+  const tiff = new Uint8Array(26);
+  const dv = new DataView(tiff.buffer);
+  tiff[0] = le ? 0x49 : 0x4d;
+  tiff[1] = le ? 0x49 : 0x4d;
+  dv.setUint16(2, 42, le);
+  dv.setUint32(4, 8, le);
+  dv.setUint16(8, 1, le);
+  dv.setUint16(10, 0x0112, le);
+  dv.setUint16(12, 3, le);
+  dv.setUint32(14, 1, le);
+  dv.setUint16(18, orientation, le);
+  const payload = new Uint8Array(6 + tiff.length);
+  payload.set([0x45, 0x78, 0x69, 0x66, 0, 0], 0);
+  payload.set(tiff, 6);
+  const seg = new Uint8Array(4 + payload.length);
+  seg[0] = 0xff;
+  seg[1] = 0xe1;
+  new DataView(seg.buffer).setUint16(2, payload.length + 2, false);
+  seg.set(payload, 4);
+  return seg;
+}
+
 export function analyzeJpeg(bytes) {
   const { add, list } = createCollector();
   for (const seg of readJpegSegments(bytes)) {
@@ -185,15 +209,41 @@ export function analyzeJpeg(bytes) {
 export function cleanJpeg(bytes, options = {}) {
   const removeICC = options.removeICC === true;
   const removeC2PA = options.removeC2PA !== false;
+  const segs = readJpegSegments(bytes);
+  let orientation = 0;
+  let orientationLe = true;
+  let firstExif = false;
+  for (const seg of segs) {
+    if (seg.marker !== 0xe1 || !hasAscii(bytes, seg.payloadStart, seg.payloadEnd, 'Exif\0\0')) continue;
+    if (!firstExif) {
+      firstExif = true;
+      const tiffStart = seg.payloadStart + 6;
+      orientationLe = bytes[tiffStart] === 0x49 && bytes[tiffStart + 1] === 0x49;
+    }
+    if (!orientation) {
+      const parsed = parseExifPayload(bytes, seg.payloadStart, seg.payloadEnd);
+      if (parsed.orientation > 1) orientation = parsed.orientation;
+    }
+  }
   const kept = [bytes.subarray(0, 2)];
-  for (const seg of readJpegSegments(bytes)) {
+  let orientationWritten = false;
+  for (const seg of segs) {
     let drop = false;
-    if (seg.marker === 0xe1 || seg.marker === 0xed || seg.marker === 0xfe) drop = true;
+    if (seg.marker === 0xe1) {
+      if (hasAscii(bytes, seg.payloadStart, seg.payloadEnd, 'Exif\0\0')) {
+        if (orientation > 1 && !orientationWritten) {
+          kept.push(minimalExifApp1(orientation, orientationLe));
+          orientationWritten = true;
+        }
+      }
+      drop = true;
+    } else if (seg.marker === 0xed || seg.marker === 0xfe) drop = true;
     else if (seg.marker === 0xeb) drop = removeC2PA;
     else if (seg.marker === 0xe2 && hasAscii(bytes, seg.payloadStart, seg.payloadEnd, 'ICC_PROFILE\0')) drop = removeICC;
     if (!drop) kept.push(bytes.subarray(seg.start, seg.end));
   }
-  return { bytes: concatBytes(kept), mode: 'lossless' };
+  const notes = orientation > 1 ? ['orientation-kept'] : [];
+  return { bytes: concatBytes(kept), mode: 'lossless', notes };
 }
 
 // ---------- PNG ----------

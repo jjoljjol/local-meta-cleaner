@@ -6,6 +6,7 @@ import { buildTiff, bytesOf } from './fixtures-image.js';
 export { bytesOf };
 
 const C2PA_UUID = new Uint8Array([0xd8, 0xfe, 0xc3, 0xd6, 0x1b, 0x0e, 0x48, 0x3c, 0x92, 0x97, 0x58, 0x28, 0x87, 0x7e, 0xc4, 0x81]);
+const XMP_UUID = new Uint8Array([0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8, 0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf, 0xac]);
 
 export function box(type, ...payloads) {
   const payload = payloads.length === 1 ? payloads[0] : concatBytes(payloads);
@@ -93,6 +94,10 @@ export function c2paUuidBox() {
   return box('uuid', C2PA_UUID, bytesOf('c2pa'), zeros(8));
 }
 
+export function xmpUuidBox(xml = '<x:xmpmeta><rdf:Description xmp:CreatorTool="Camera App"/></x:xmpmeta>') {
+  return box('uuid', XMP_UUID, bytesOf(xml));
+}
+
 export function buildUdta(udta = {}) {
   const kids = [];
   if (udta.xyz) kids.push(textAtom('\u00a9xyz', udta.xyz));
@@ -123,9 +128,11 @@ export function buildMp4(spec = {}) {
     return box('moov', mvhd(creation, modification, version), trak, ...(udta ? [udta] : []), ...(moovMeta ? [moovMeta] : []));
   };
   const topMeta = spec.topMeta ? metaKeysBox(spec.topMeta) : null;
+  const topUdta = spec.topUdta ? buildUdta(spec.topUdta) : null;
+  const xmpUuid = spec.xmpUuid ? xmpUuidBox(typeof spec.xmpUuid === 'string' ? spec.xmpUuid : undefined) : null;
   const uuid = spec.c2pa === false ? null : c2paUuidBox();
   const ftyp = ftypBox(spec.major || 'isom', spec.compat || ['isom', 'mp42']);
-  const pre = [ftyp, ...(topMeta ? [topMeta] : [])];
+  const pre = [ftyp, ...(topUdta ? [topUdta] : []), ...(topMeta ? [topMeta] : []), ...(xmpUuid ? [xmpUuid] : [])];
   const moovDraft = makeMoov(0);
   const mdats = spec.mdatPayloads || [payload];
   const preSize = concatBytes(pre).length + moovDraft.length + (uuid ? uuid.length : 0);
@@ -135,6 +142,58 @@ export function buildMp4(spec = {}) {
   const parts = [...pre, moov];
   if (uuid) parts.push(uuid);
   for (const m of mdats) parts.push(box('mdat', m));
+  return concatBytes(parts);
+}
+
+function i32b(v) {
+  const out = new Uint8Array(4);
+  new DataView(out.buffer).setInt32(0, v, false);
+  return out;
+}
+
+function sidxBox(firstOffset, refSize) {
+  return box('sidx', fullbox(0, 0, u32b(1), u32b(1000), u32b(0), u32b(firstOffset), u16b(0), u16b(1), u32b(refSize), u32b(500), u32b(0x90000000)));
+}
+
+function moofBox(dataOffset) {
+  const tfhd = box('tfhd', fullbox(0, 0x020000, u32b(1)));
+  const trun = box('trun', fullbox(0, 0x000201, u32b(1), i32b(dataOffset), u32b(4)));
+  return box('moof', box('mfhd', fullbox(0, 0, u32b(1))), box('traf', tfhd, trun));
+}
+
+function tfraBox(moofOffset) {
+  const entry = concatBytes([u32b(0), u32b(moofOffset), new Uint8Array([1, 1, 1])]);
+  return box('tfra', fullbox(0, 0, u32b(1), u32b(0), u32b(1), entry));
+}
+
+// Fragmented MP4: ftyp, sidx, top-level udta, moov, moof, top-level meta, mdat, mfra.
+// The removed udta sits between sidx and moof, and the removed meta sits between
+// moof and mdat, so trun data_offset, sidx first_offset/reference_size and tfra
+// moof_offset all change after cleaning.
+export function buildFmp4(spec = {}) {
+  const payload = spec.payload || bytesOf('FRAGMENTED-MEDIA-PAYLOAD-0123456789');
+  const ftyp = ftypBox('isom', ['isom', 'iso6', 'mp42']);
+  const topUdta = spec.topUdta === null ? null : buildUdta(spec.topUdta || { xyz: '+37.5665+126.9780/', mak: 'Apple', mod: 'iPhone 15 Pro' });
+  const moov = box('moov', mvhd(3900000000, 3900000001, 0), box('trak', tkhd(3900000000, 3900000001, 0), box('mdia', mdhd(3900000000, 3900000001, 0), box('minf', box('stbl', box('stco', fullbox(0, 0, u32b(0))))))));
+  const betweenMeta = spec.betweenMeta === null ? null : metaKeysBox(spec.betweenMeta || [
+    { key: 'com.apple.quicktime.location.ISO6709', value: '+35.1796+129.0756+010.0/' },
+    { key: 'com.apple.quicktime.make', value: 'Apple' },
+  ]);
+  const draftSidx = sidxBox(0, 0);
+  const draftMoof = moofBox(0);
+  const draftMfra = box('mfra', tfraBox(0), box('mfro', fullbox(0, 0, u32b(0))));
+  const moofStart = ftyp.length + draftSidx.length + (topUdta ? topUdta.length : 0) + moov.length;
+  const mdatStart = moofStart + draftMoof.length + (betweenMeta ? betweenMeta.length : 0);
+  const mdat = box('mdat', payload);
+  const sidxEnd = ftyp.length + draftSidx.length;
+  const sidx = sidxBox(moofStart - sidxEnd, (mdatStart + mdat.length) - moofStart);
+  const moof = moofBox((mdatStart + 8) - moofStart);
+  const mfra = box('mfra', tfraBox(moofStart), box('mfro', fullbox(0, 0, u32b(draftMfra.length))));
+  const parts = [ftyp, sidx];
+  if (topUdta) parts.push(topUdta);
+  parts.push(moov, moof);
+  if (betweenMeta) parts.push(betweenMeta);
+  parts.push(mdat, mfra);
   return concatBytes(parts);
 }
 
@@ -162,6 +221,8 @@ export function buildHeic(spec = {}) {
   const exifItemData = concatBytes([u32b(6), bytesOf('Exif\0\0'), exifTiff]);
   const items = [{ id: 1, type: 'Exif', name: 'Exif', data: exifItemData }];
   if (spec.xmp) items.push({ id: 2, type: 'mime', name: '', contentType: 'application/rdf+xml', data: bytesOf(spec.xmp) });
+  if (spec.c2pa) items.push({ id: items.length + 1, type: 'c2pa', name: 'c2pa', data: spec.c2pa instanceof Uint8Array ? spec.c2pa : bytesOf(spec.c2pa) });
+  if (spec.icc) items.push({ id: items.length + 1, type: 'ICC ', name: 'ICC', data: spec.icc instanceof Uint8Array ? spec.icc : bytesOf(spec.icc) });
   const hdlr = box('hdlr', fullbox(0, 0, u32b(0), bytesOf('pict'), zeros(12), new Uint8Array([0])));
   const makeMeta = (entries) => box('meta', fullbox(0, 0), hdlr, iinfBox(items), ilocBox(entries));
   const draft = makeMeta(items.map((it) => ({ id: it.id, offset: 0, length: it.data.length })));

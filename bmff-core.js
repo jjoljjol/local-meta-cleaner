@@ -1,9 +1,12 @@
 // ISO BMFF (MP4 / MOV / HEIC) metadata parser and remover. DOM-free.
-// MP4/MOV: removes moov/udta, moov/meta, top-level meta and C2PA JUMBF boxes,
-// zeros creation/modification times in mvhd/tkhd/mdhd, and rewrites stco/co64
-// chunk offsets so the media still plays.
-// HEIC: finds the Exif item through meta/iinf/iloc and overwrites its bytes in
-// place (file structure untouched). Falls back to report-only when unsafe.
+// MP4/MOV: removes moov/udta, moov/meta, top-level udta/meta, C2PA JUMBF boxes
+// and top-level XMP uuid boxes, zeros creation/modification times in
+// mvhd/tkhd/mdhd, and rewrites stco/co64/tfhd/trun/sidx/tfra offsets so the
+// media still plays. Fragmented files that cannot be corrected safely are
+// returned unchanged with a report-only note.
+// HEIC: finds the Exif/XMP/C2PA/ICC item through meta/iinf/iloc (and ICC colr
+// properties) and overwrites its bytes in place (file structure untouched).
+// Falls back to report-only when unsafe.
 
 import { parseExifPayload, gpsDetail } from './tiff-core.js';
 import { collectExifItems, parseXmpFields } from './exif-core.js';
@@ -34,6 +37,7 @@ function trunc(s, max = 80) {
 
 const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1']);
 const C2PA_UUID = [0xd8, 0xfe, 0xc3, 0xd6, 0x1b, 0x0e, 0x48, 0x3c, 0x92, 0x97, 0x58, 0x28, 0x87, 0x7e, 0xc4, 0x81];
+const XMP_UUID = [0xbe, 0x7a, 0xcf, 0xcb, 0x97, 0xa9, 0x42, 0xe8, 0x9c, 0x71, 0x99, 0x94, 0x91, 0xe3, 0xaf, 0xac];
 const CONTAINERS = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'edts', 'dinf', 'mvex', 'moof', 'traf']);
 
 export function sniffBmff(b) {
@@ -123,13 +127,19 @@ function zeroTimes(data) {
   }
 }
 
+function hasUuid(b, box, uuid) {
+  if (box.type !== 'uuid' || box.dataStart + 16 > box.end) return false;
+  for (let i = 0; i < 16; i++) if (b[box.dataStart + i] !== uuid[i]) return false;
+  return true;
+}
+
 function isC2paBox(b, box) {
   if (box.type === 'jumb' || box.type === 'c2pa') return true;
-  if (box.type === 'uuid' && box.dataStart + 16 <= box.end) {
-    for (let i = 0; i < 16; i++) if (b[box.dataStart + i] !== C2PA_UUID[i]) return false;
-    return true;
-  }
-  return false;
+  return hasUuid(b, box, C2PA_UUID);
+}
+
+function isXmpUuidBox(b, box) {
+  return hasUuid(b, box, XMP_UUID);
 }
 
 function parseIso6709(text) {
@@ -248,7 +258,14 @@ export function analyzeBmff(bytes) {
     if (box.type === 'moov') scanMoov(bytes, box, state);
     else if (box.type === 'meta') parseMetaKeys(bytes, box, state);
     else if (box.type === 'udta') scanUdta(bytes, box, state);
-    else if (isC2paBox(bytes, box)) add('c2pa', 'low', 'C2PA / JUMBF');
+    else if (isXmpUuidBox(bytes, box)) {
+      const xml = utf8(bytes, box.dataStart + 16, box.end).replace(/\0/g, '');
+      const fields = parseXmpFields(xml);
+      if (fields.gps) add('gps', 'high', gpsDetail(fields.gps));
+      if (fields.creatorTool) add('software', 'low', fields.creatorTool);
+      if (fields.creator) add('author', 'low', fields.creator);
+      add('xmp', 'low', 'XMP (uuid)');
+    } else if (isC2paBox(bytes, box)) add('c2pa', 'low', 'C2PA / JUMBF');
   }
   collectState(state, add);
   if (state.xmp) add('xmp', 'low', 'XMP');
@@ -311,11 +328,186 @@ function patchTfhd(data, mapOffset) {
   dv.setUint32(12, next >>> 0, false);
 }
 
-export function cleanBmff(bytes, options = {}) {
+// ---------- fragmented MP4 offset correction ----------
+
+function writeU32(out, offset, value) {
+  new DataView(out.buffer, out.byteOffset, out.byteLength).setUint32(offset, value >>> 0, false);
+}
+
+function writeU64(out, offset, value) {
+  const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  dv.setUint32(offset, Math.floor(value / 4294967296), false);
+  dv.setUint32(offset + 4, value >>> 0, false);
+}
+
+function patchTfhdInPlace(b, out, origin, box, mapOffset) {
+  const p = box.dataStart;
+  const end = box.end;
+  if (p + 8 > end) throw new Error('tfhd too short');
+  const flags = (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3];
+  let cursor = p + 8;
+  let explicit = false;
+  let baseOld = 0;
+  let baseNew = 0;
+  if (flags & 0x000001) {
+    if (cursor + 8 > end) throw new Error('tfhd base offset truncated');
+    baseOld = u64(b, cursor);
+    baseNew = mapOffset(baseOld);
+    writeU64(out, cursor - origin, baseNew);
+    cursor += 8;
+    explicit = true;
+  }
+  // Make sure the fixed optional fields fit before the box ends.
+  const optional = ((flags & 0x000002) ? 4 : 0) + ((flags & 0x000008) ? 4 : 0)
+    + ((flags & 0x000010) ? 4 : 0) + ((flags & 0x000020) ? 4 : 0);
+  if (cursor + optional > end) throw new Error('tfhd fields truncated');
+  return { explicit, baseOld, baseNew, defaultBaseIsMoof: (flags & 0x020000) !== 0 };
+}
+
+function patchTrunInPlace(b, out, origin, box, mapOffset, baseOld, baseNew) {
+  const p = box.dataStart;
+  const end = box.end;
+  if (p + 8 > end) throw new Error('trun too short');
+  const flags = (b[p + 1] << 16) | (b[p + 2] << 8) | b[p + 3];
+  const sampleCount = u32(b, p + 4);
+  let cursor = p + 8;
+  if (flags & 0x000001) {
+    if (cursor + 4 > end) throw new Error('trun data offset truncated');
+    const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const oldOffset = view.getInt32(cursor, false);
+    const oldTarget = baseOld + oldOffset;
+    const newTarget = mapOffset(oldTarget);
+    const newOffset = newTarget - baseNew;
+    if (!Number.isInteger(newOffset) || newOffset < -2147483648 || newOffset > 2147483647) {
+      throw new Error('trun data offset out of range');
+    }
+    new DataView(out.buffer, out.byteOffset, out.byteLength).setInt32(cursor - origin, newOffset, false);
+    cursor += 4;
+  }
+  if (flags & 0x000004) cursor += 4;
+  const perSample = ((flags & 0x000100) ? 4 : 0) + ((flags & 0x000200) ? 4 : 0)
+    + ((flags & 0x000400) ? 4 : 0) + ((flags & 0x000800) ? 4 : 0);
+  if (cursor + sampleCount * perSample > end) throw new Error('trun sample table truncated');
+}
+
+function patchMoof(b, box, mapOffset) {
+  const out = b.slice(box.start, box.end);
+  const origin = box.start;
+  const trafs = childBoxes(b, box).filter((c) => c.type === 'traf');
+  for (let i = 0; i < trafs.length; i++) {
+    const traf = trafs[i];
+    const kids = childBoxes(b, traf);
+    const tfhd = kids.find((k) => k.type === 'tfhd');
+    if (!tfhd) throw new Error('traf without tfhd');
+    const info = patchTfhdInPlace(b, out, origin, tfhd, mapOffset);
+    let baseOld;
+    let baseNew;
+    if (info.explicit) {
+      baseOld = info.baseOld;
+      baseNew = info.baseNew;
+    } else {
+      if (i > 0 && !info.defaultBaseIsMoof) throw new Error('implicit base offset for later traf is ambiguous');
+      baseOld = box.start;
+      baseNew = mapOffset(box.start);
+    }
+    for (const kid of kids) {
+      if (kid.type === 'trun') patchTrunInPlace(b, out, origin, kid, mapOffset, baseOld, baseNew);
+    }
+  }
+  return out;
+}
+
+function patchSidx(b, box, mapOffset, findKeptTopStart) {
+  const out = b.slice(box.start, box.end);
+  const origin = box.start;
+  const p = box.dataStart;
+  const end = box.end;
+  if (p + 24 > end) throw new Error('sidx too short');
+  const version = b[p];
+  if (version > 1) throw new Error('unsupported sidx version');
+  const header = version === 0 ? 24 : 32;
+  if (p + header > end) throw new Error('sidx header truncated');
+  const firstPos = version === 0 ? p + 16 : p + 20;
+  const firstOffset = version === 0 ? u32(b, firstPos) : u64(b, firstPos);
+  const count = u16(b, p + header - 2);
+  let entryPos = p + header;
+  if (entryPos + count * 12 > end) throw new Error('sidx entries truncated');
+
+  const newEnd = mapOffset(end);
+  let oldCursor = end + firstOffset;
+  const firstBox = findKeptTopStart(oldCursor);
+  if (!firstBox || (firstBox.type !== 'moof' && firstBox.type !== 'mdat')) throw new Error('sidx first reference is ambiguous');
+  let newCursor = mapOffset(oldCursor);
+  const newFirst = newCursor - newEnd;
+  if (newFirst < 0) throw new Error('sidx first offset underflow');
+  if (version === 0) {
+    if (newFirst > 0xffffffff) throw new Error('sidx first offset overflow');
+    writeU32(out, firstPos - origin, newFirst);
+  } else writeU64(out, firstPos - origin, newFirst);
+
+  for (let i = 0; i < count; i++) {
+    const word = u32(b, entryPos);
+    const type = word >>> 31;
+    const refSize = word & 0x7fffffff;
+    const oldStart = oldCursor;
+    const oldRefEnd = oldStart + refSize;
+    const refBox = findKeptTopStart(oldStart);
+    if (!refBox) throw new Error('sidx reference start is ambiguous');
+    if ((type === 0 && refBox.type !== 'moof' && refBox.type !== 'mdat') || (type === 1 && refBox.type !== 'sidx')) {
+      throw new Error('sidx reference type does not match its target');
+    }
+    const newRefEnd = mapOffset(oldRefEnd);
+    const newSize = newRefEnd - newCursor;
+    if (!Number.isInteger(newSize) || newSize < 0 || newSize > 0x7fffffff) throw new Error('sidx reference size out of range');
+    writeU32(out, entryPos - origin, ((type << 31) | newSize) >>> 0);
+    oldCursor = oldRefEnd;
+    newCursor = newRefEnd;
+    entryPos += 12;
+  }
+  return out;
+}
+
+function patchMfra(b, box, mapOffset, isMoofStart) {
+  const out = b.slice(box.start, box.end);
+  const origin = box.start;
+  for (const child of childBoxes(b, box)) {
+    if (child.type !== 'tfra') continue;
+    const p = child.dataStart;
+    const end = child.end;
+    if (p + 16 > end) throw new Error('tfra too short');
+    const version = b[p];
+    if (version > 1) throw new Error('unsupported tfra version');
+    const sizes = u32(b, p + 8);
+    const lenTraf = ((sizes >>> 4) & 3) + 1;
+    const lenTrun = ((sizes >>> 2) & 3) + 1;
+    const lenSample = (sizes & 3) + 1;
+    const count = u32(b, p + 12);
+    const timeSize = version === 0 ? 4 : 8;
+    const entrySize = timeSize * 2 + lenTraf + lenTrun + lenSample;
+    if (p + 16 + count * entrySize > end) throw new Error('tfra entries truncated');
+    let cursor = p + 16;
+    for (let i = 0; i < count; i++) {
+      const offsetPos = cursor + timeSize;
+      const old = version === 0 ? u32(b, offsetPos) : u64(b, offsetPos);
+      if (!isMoofStart(old)) throw new Error('tfra moof offset does not point to a moof');
+      const next = mapOffset(old);
+      if (version === 0) {
+        if (next > 0xffffffff) throw new Error('tfra moof offset overflow');
+        writeU32(out, offsetPos - origin, next);
+      } else writeU64(out, offsetPos - origin, next);
+      cursor += entrySize;
+    }
+  }
+  return out;
+}
+
+function cleanBmffDraft(bytes, options) {
   const removeC2PA = options.removeC2PA !== false;
   const top = topBoxes(bytes);
+  if (top.length === 0 || top[top.length - 1].end !== bytes.length) throw new Error('top-level boxes do not cover the file');
   const moov = top.find((x) => x.type === 'moov');
-  const dropped = (box) => box.type === 'meta' || (removeC2PA && isC2paBox(bytes, box));
+  const dropped = (box) => box.type === 'meta' || box.type === 'udta'
+    || isXmpUuidBox(bytes, box) || (removeC2PA && isC2paBox(bytes, box));
 
   let moovDraft = null;
   if (moov) moovDraft = buildMoovPart(bytes, moov, (o) => o);
@@ -325,37 +517,69 @@ export function cleanBmff(bytes, options = {}) {
   for (const box of top) {
     if (dropped(box)) continue;
     if (box.type === 'moov' && moovDraft) {
-      layout.push({ box, newStart: pos, newSize: moovDraft.length, newDataStart: pos + 8, isMoov: true });
+      layout.push({ box, newStart: pos, newSize: moovDraft.length, isMoov: true });
       pos += moovDraft.length;
     } else {
-      layout.push({ box, newStart: pos, newSize: box.size, newDataStart: pos + box.header, isMoov: false });
+      layout.push({ box, newStart: pos, newSize: box.size, isMoov: false });
       pos += box.size;
     }
   }
 
   const mapOffset = (old) => {
-    for (const item of layout) {
-      if (old >= item.box.start && old < item.box.end) {
-        if (item.box.type === 'mdat') return item.newStart + (old - item.box.start);
-      }
-    }
+    if (!Number.isFinite(old) || old < 0) throw new Error('invalid offset');
     for (const item of layout) {
       if (old >= item.box.start && old < item.box.end) return item.newStart + (old - item.box.start);
     }
-    return old;
+    for (const item of layout) {
+      if (old === item.box.end) return item.newStart + item.newSize;
+    }
+    for (const item of layout) {
+      if (old < item.box.start) return item.newStart;
+    }
+    if (old === bytes.length) return pos;
+    return pos;
   };
+
+  const mapOffsetChecked = (old, allowDropBoundary = false) => {
+    if (!Number.isFinite(old) || old < 0 || old > bytes.length) throw new Error('offset out of range');
+    for (const box of top) {
+      if (!dropped(box) || old < box.start || old >= box.end) continue;
+      // A boundary that is the end of the previous kept box is valid when the caller maps a range end.
+      if (allowDropBoundary && old === box.start && layout.some((item) => item.box.end === old)) continue;
+      throw new Error('offset points into a removed box');
+    }
+    return mapOffset(old);
+  };
+  const findKeptTopStart = (old) => top.find((box) => !dropped(box) && box.start === old) || null;
+  const isMoofStart = (old) => top.some((box) => !dropped(box) && box.type === 'moof' && box.start === old);
 
   const parts = [];
   for (const item of layout) {
+    const box = item.box;
     if (item.isMoov) {
-      const rebuilt = buildMoovPart(bytes, item.box, mapOffset);
+      const rebuilt = buildMoovPart(bytes, box, mapOffsetChecked);
       if (rebuilt.length !== item.newSize) throw new Error('moov size changed during rebuild');
       parts.push(rebuilt);
+    } else if (box.type === 'moof') {
+      parts.push(patchMoof(bytes, box, mapOffsetChecked));
+    } else if (box.type === 'sidx') {
+      parts.push(patchSidx(bytes, box, (old) => mapOffsetChecked(old, true), findKeptTopStart));
+    } else if (box.type === 'mfra') {
+      parts.push(patchMfra(bytes, box, mapOffsetChecked, isMoofStart));
     } else {
-      parts.push(bytes.slice(item.box.start, item.box.end));
+      parts.push(bytes.slice(box.start, box.end));
     }
   }
-  return { bytes: concatBytes(parts), mode: 'lossless' };
+  return { bytes: concatBytes(parts), mode: 'lossless', notes: [] };
+}
+
+export function cleanBmff(bytes, options = {}) {
+  try {
+    return cleanBmffDraft(bytes, options);
+  } catch {
+    // Never hand back a fragile or half-corrected video. Keep the original.
+    return { bytes: bytes.slice(), mode: 'detect-only', notes: ['bmff-unpatched'] };
+  }
 }
 
 // ---------- HEIC ----------
@@ -453,6 +677,37 @@ function exifAt(b, start, end) {
   return null;
 }
 
+function hasNonZero(b, start, end) {
+  for (let i = start; i < end; i++) if (b[i] !== 0) return true;
+  return false;
+}
+
+function heicItemKind(item) {
+  if (item.itemType === 'Exif') return 'exif';
+  if (item.itemType === 'mime' && /rdf\+xml/i.test(item.contentType)) return 'xmp';
+  if (item.itemType === 'c2pa' || (item.itemType === 'mime' && /c2pa/i.test(item.contentType))) return 'c2pa';
+  if (item.itemType === 'ICC ' || item.itemType === 'icc ' || item.itemType === 'prof' || item.itemType === 'rICC') return 'icc';
+  if (item.itemType === 'mime' && /icc/i.test(item.contentType)) return 'icc';
+  return '';
+}
+
+function scanHeicColr(bytes, metaBox, add, extents) {
+  const iprp = childBoxes(bytes, metaBox).find((k) => k.type === 'iprp');
+  if (!iprp) return;
+  for (const ipco of childBoxes(bytes, iprp).filter((k) => k.type === 'ipco')) {
+    for (const colr of childBoxes(bytes, ipco).filter((k) => k.type === 'colr')) {
+      if (colr.dataStart + 4 > colr.end) continue;
+      const colorType = fourcc(bytes, colr.dataStart);
+      if (colorType !== 'prof' && colorType !== 'rICC') continue;
+      const start = colr.dataStart + 4;
+      const length = colr.end - start;
+      if (length <= 0 || !hasNonZero(bytes, start, colr.end)) continue;
+      add('icc', 'low', 'ICC');
+      extents.push({ kind: 'icc', offset: start, length });
+    }
+  }
+}
+
 function scanHeic(bytes) {
   const items = new Map();
   const add = (key, risk, detail = '') => {
@@ -464,29 +719,42 @@ function scanHeic(bytes) {
   const extents = [];
   let foundExif = false;
   for (const item of info.items) {
+    const kind = heicItemKind(item);
+    if (!kind) continue;
     const locs = info.iloc.get(item.id) || [];
-    if (item.itemType === 'Exif') {
+    if (kind === 'exif') {
       foundExif = true;
       for (const loc of locs) {
         if (loc.construction !== 0 || loc.length <= 0 || loc.offset + loc.length > bytes.length) continue;
-        extents.push({ offset: loc.offset, length: loc.length });
+        extents.push({ kind: 'exif', offset: loc.offset, length: loc.length });
         const parsed = exifAt(bytes, loc.offset, loc.offset + loc.length);
         if (parsed) collectExifItems(parsed, add);
       }
-    } else if (item.itemType === 'mime' && /rdf\+xml/i.test(item.contentType)) {
+    } else if (kind === 'xmp') {
       for (const loc of locs) {
         if (loc.construction !== 0 || loc.length <= 0 || loc.offset + loc.length > bytes.length) continue;
         const xml = utf8(bytes, loc.offset, loc.offset + loc.length).replace(/\0/g, '').trim();
         if (!xml) continue;
-        extents.push({ offset: loc.offset, length: loc.length });
+        extents.push({ kind: 'xmp', offset: loc.offset, length: loc.length });
         const fields = parseXmpFields(xml);
         if (fields.gps) add('gps', 'high', gpsDetail(fields.gps));
         if (fields.creatorTool) add('software', 'low', fields.creatorTool);
         if (fields.creator) add('author', 'low', fields.creator);
         add('xmp', 'low', 'XMP');
       }
+    } else {
+      const key = kind === 'c2pa' ? 'c2pa' : 'icc';
+      let present = false;
+      for (const loc of locs) {
+        if (loc.construction !== 0 || loc.length <= 0 || loc.offset + loc.length > bytes.length) continue;
+        if (!hasNonZero(bytes, loc.offset, loc.offset + loc.length)) continue;
+        present = true;
+        extents.push({ kind, offset: loc.offset, length: loc.length });
+      }
+      if (present) add(key, 'low', key === 'c2pa' ? 'C2PA / JUMBF' : 'ICC');
     }
   }
+  scanHeicColr(bytes, metaBox, add, extents);
   return { items, extents, foundExif };
 }
 
@@ -495,14 +763,26 @@ export function analyzeHeic(bytes) {
   return { found: [...items.values()] };
 }
 
-export function cleanHeic(bytes) {
+export function cleanHeic(bytes, options = {}) {
+  const removeC2PA = options.removeC2PA !== false;
+  const removeICC = options.removeICC === true;
   const { items, extents, foundExif } = scanHeic(bytes);
-  if (!extents.length) {
+  const targets = extents.filter((ext) => {
+    if (ext.kind === 'c2pa') return removeC2PA;
+    if (ext.kind === 'icc') return removeICC;
+    return true;
+  });
+  if (!targets.length) {
     const out = bytes.slice();
-    return { bytes: out, mode: foundExif ? 'detect-only' : 'lossless', notes: foundExif ? ['heic-detect-only'] : [] };
+    const detectOnly = foundExif && !extents.some((ext) => ext.kind === 'exif');
+    return {
+      bytes: out,
+      mode: detectOnly ? 'detect-only' : 'lossless',
+      notes: detectOnly ? ['heic-detect-only'] : [],
+    };
   }
   const out = bytes.slice();
-  for (const ext of extents) out.fill(0, ext.offset, ext.offset + ext.length);
+  for (const ext of targets) out.fill(0, ext.offset, ext.offset + ext.length);
   if (!items.size) return { bytes: out, mode: 'lossless', notes: [] };
   return { bytes: out, mode: 'zeroed', notes: ['heic-zeroed'] };
 }

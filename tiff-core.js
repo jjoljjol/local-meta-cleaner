@@ -66,6 +66,7 @@ export function parseTiff(bytes, tiffStart = 0, end = bytes.length) {
     serial: '',
     uniqueId: '',
     lensModel: '',
+    orientation: 0,
     gps: null,
   };
   const limit = Math.min(end, bytes.length);
@@ -117,6 +118,13 @@ export function parseTiff(bytes, tiffStart = 0, end = bytes.length) {
 
   const applyExifEntry = (tag, entry, type) => {
     switch (tag) {
+      case TAG.ORIENTATION: {
+        if (type === 3) {
+          const value = u16(entry + 8);
+          result.orientation = value >= 1 && value <= 8 ? value : 0;
+        }
+        break;
+      }
       case TAG.MAKE: result.make = readAscii(entry); break;
       case TAG.MODEL: result.model = readAscii(entry); break;
       case TAG.SOFTWARE: result.software = readAscii(entry); break;

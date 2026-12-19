@@ -6,7 +6,7 @@
 - 브랜드: AIorSI
 - 언어: 한국어 / English (페이지 내 언어 토글, `?lang=ko` / `?lang=en`)
 - 처리 방식: 서버 없음, 정적 GitHub Pages, 100% 브라우저 안에서 처리 (업로드 0)
-- 버전: 0.2.1 (MVP · Phase 1-4)
+- 버전: 0.2.2 (MVP · Phase 1-4)
 
 ## 기능
 
@@ -15,19 +15,19 @@
 | 입력 | 드래그&드롭 / 파일 선택 / 폴더 선택, 파일 수 고정 한도 없음(브라우저 메모리 한도 내) |
 | 지원 형식 | JPG · PNG · WebP · HEIC / MP4 · MOV (GIF·기타는 탐지만) |
 | 제거 방식 | 바이트 수준 세그먼트·청크·박스 제거. **재인코딩 없음 → 화질 손실 0** |
-| JPEG | APP1(EXIF/XMP)·APP11(C2PA JUMBF)·APP13(IPTC)·COM 제거. ICC(APP2)는 기본 유지, 옵션으로 제거 |
+| JPEG | APP1(EXIF/XMP)·APP11(C2PA JUMBF)·APP13(IPTC)·COM 제거. EXIF Orientation(태그 274)이 2~8이면 최소 EXIF APP1로 유지하고 리포트에 표시. 1이거나 없으면 APP1을 넣지 않음. ICC(APP2)는 기본 유지, 옵션으로 제거 |
 | PNG | `tEXt`/`iTXt`/`zTXt`/`eXIf`/`tIME`/`caBX` 청크 제거 + 남긴 청크 CRC 재계산 |
 | WebP | RIFF `EXIF`/`XMP `/`C2PA` 청크 제거, `VP8X` 플래그 정리, RIFF 크기 보정. `ICCP`는 기본 유지 |
-| HEIC | `meta/iinf/iloc`로 Exif·XMP 아이템을 찾아 **제자리에서 0으로 덮어쓰기**(구조 유지). 안전하게 지울 수 없으면 "EXIF 표시만"으로 정직하게 보고 |
-| MP4/MOV | `moov/udta`(©xyz GPS·©mak/©mod/©day 등)·`moov/meta`·최상위 `meta`·C2PA JUMBF(`uuid`) 제거, `mvhd`/`tkhd`/`mdhd` 생성·수정 시각 0 처리, **`stco`/`co64`/`tfhd` 오프셋 재계산**으로 재생 유지 |
+| HEIC | `meta/iinf/iloc`로 Exif·XMP·C2PA·ICC 아이템과 ICC `colr` 프로필을 찾아 **제자리에서 0으로 덮어쓰기**(구조 유지). `removeC2PA`·`removeICC` 옵션 반영. 안전하게 지울 수 없으면 "EXIF 표시만"으로 정직하게 보고 |
+| MP4/MOV | `moov/udta`(©xyz GPS·©mak/©mod/©day 등)·`moov/meta`·최상위 `meta`/`udta`·XMP `uuid`·C2PA JUMBF(`uuid`) 제거, `mvhd`/`tkhd`/`mdhd` 생성·수정 시각 0 처리, **`stco`/`co64`/`tfhd`/`trun`·`sidx`·`tfra` 오프셋 재계산**으로 재생 유지. 보정이 확실하지 않은 fMP4는 깨뜨리지 않고 원본을 그대로 돌려주며 "메타를 제거하지 못했습니다(재생 보존 우선)"로 보고 |
 | 탐지 리포트 | 파일별 형식·전/후 크기, 찾은 항목(GPS·기기·일련번호·촬영시각·소프트웨어·저작권·C2PA·ICC·IPTC·XMP·주석), 위험 배지(높음 GPS / 중간 기기·시각 / 낮음 기타), 제거 N개·유지 N개 |
 | C2PA | 탐지해 "제작 이력 서명" 표시. 제거 기본값 ON, 옵션으로 유지 + "출처 증명이 필요한 파일은 남겨 두세요" 안내 |
 | 다운로드 | 개별 다운로드 + ZIP(자체 store 방식 ZIP 작성기, UTF-8 파일명). 파일명 `원본명_clean.ext`, 충돌 시 `(2)`, `(3)` |
 | 정직한 고지 | SynthID·플랫폼 자체 AI 라벨·워터마크는 제거하지 않음. 프라이버시(위치·신원) 중심 포지셔닝 |
 | 프라이버시 | "100% in your browser — 0 upload" 배지. 앱 로직에 `fetch`/`XMLHttpRequest` 없음. 첫 방문 뒤 오프라인(PWA) 동작 |
-| PWA | `manifest.webmanifest` + `sw.js` 앱 셸 캐시(`aiorsi-local-meta-cleaner-v0.2.1`) |
+| PWA | `manifest.webmanifest` + `sw.js` network-first 캐시(`aiorsi-local-meta-cleaner-v0.2.2`), 오프라인 시 캐시·`index.html` fallback |
 | SEO | canonical·hreflang(ko/en/x-default)·OG·JSON-LD(WebApplication/FAQPage/HowTo)·robots.txt·sitemap.xml |
-| 수익화 자리 | AdSense 메타·스크립트 + 숨김 광고 placeholder 3곳(`below-summary`, `below-report`, `below-content`) |
+| 광고 자리 | AdSense 메타·스크립트 없음. 숨김 광고 placeholder 3곳(`below-summary`, `below-report`, `below-content`)만 유지 |
 
 ### 제거하지 않는 것 (비범위)
 
