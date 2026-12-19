@@ -1,23 +1,26 @@
 <!doctype html>
 <html lang="ko">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>개인정보처리방침 · 사진·영상 메타데이터 클리너</title>
-<meta name="description" content="개인정보처리방침 — local-meta-cleaner">
+<title>개인정보처리방침 · 사진·영상 메타데이터 클리너 · AIorSI</title>
+<meta name="description" content="개인정보처리방침 — 사진·영상 메타데이터 클리너는 파일을 서버로 보내지 않고 브라우저 안에서만 처리합니다.">
 <link rel="canonical" href="https://jjoljjol.github.io/local-meta-cleaner/privacy.html">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=0.2.0">
 </head><body>
 <header class="site-header"><a class="brand" href="./"><span data-brand>AIorSI</span></a></header>
 <main class="wrap">
 <h1>개인정보처리방침</h1>
-<p class="lead">시행일: 2026-12-18</p>
-<section class="card"><h2>1. 처리 방식</h2>
-<p>local-meta-cleaner는 서버가 없는 정적 웹앱입니다. 입력값, 파일, 위치, 기록은 사용자의 브라우저 안에서만 처리되며 외부로 전송하지 않습니다.</p></section>
+<p class="lead">시행일: 2026-12-19</p>
+<section class="card"><h2>1. 처리 방식 — 파일을 서버로 보내지 않습니다</h2>
+<p>사진·영상 메타데이터 클리너(local-meta-cleaner)는 서버가 없는 정적 웹앱입니다. 사용자가 추가한 사진·영상 파일은 사용자의 브라우저 메모리 안에서만 읽고 처리됩니다. 파일, 위치 좌표, 기기 정보는 외부로 전송되거나 저장되지 않습니다. 정리된 파일은 브라우저 안에서 만들어 사용자의 기기로 다운로드됩니다.</p>
+<p lang="en">How it works: all photos and videos are read and processed only in your browser memory. Files, GPS coordinates and device metadata are never uploaded or stored on a server.</p></section>
 <section class="card"><h2>2. 저장</h2>
-<p>설정과 기록은 사용자의 기기 <code>localStorage</code>에만 저장됩니다. 브라우저에서 언제든 지울 수 있습니다.</p></section>
+<p>언어 설정, 옵션 설정(ICC·C2PA 제거 여부)만 사용자의 기기 <code>localStorage</code>에 저장됩니다. 파일 내용이나 제거 리포트는 저장하지 않습니다. 브라우저 설정에서 언제든 지울 수 있습니다.</p></section>
 <section class="card"><h2>3. 광고</h2>
-<p>이 사이트는 Google AdSense를 사용할 수 있습니다. Google과 제휴사는 쿠키를 사용해 광고를 표시할 수 있습니다. 자세한 내용은 Google 광고 정책을 확인하세요. 광고 자리는 내용이 없을 때 숨김으로 표시됩니다.</p></section>
-<section class="card"><h2>4. 문의</h2>
+<p>이 사이트는 Google AdSense를 사용할 수 있습니다. Google과 제휴사는 쿠키를 사용해 광고를 표시할 수 있으며, 이때 광고 스크립트가 로드됩니다. 파일 처리 로직과 광고는 분리되어 있습니다. 자세한 내용은 Google 광고 정책을 확인하세요. 광고 자리는 채울 내용이 없을 때 숨김으로 표시됩니다.</p></section>
+<section class="card"><h2>4. 이 도구가 하지 않는 일</h2>
+<p>이 도구는 위치·기기·촬영 시각 같은 메타데이터 제거만 합니다. SynthID, 플랫폼 자체 AI 라벨, 워터마크처럼 픽셀·영상 데이터 안에 새겨진 표시는 제거하지 않습니다. 얼굴 모자이크, 클라우드 저장, 계정 기능도 제공하지 않습니다.</p></section>
+<section class="card"><h2>5. 문의</h2>
 <p>개인정보 관련 문의는 <a href="https://github.com/jjoljjol/local-meta-cleaner/issues">GitHub 이슈</a>로 남겨 주세요.</p></section>
 </main>
 <footer class="site-footer"><p><span data-brand>AIorSI</span> · <a href="./index.html">홈</a> · <a href="./terms.html">이용약관</a></p></footer>
