@@ -20,6 +20,11 @@ function u32Bytes(v, le) {
   new DataView(b.buffer).setUint32(0, v >>> 0, le);
   return b;
 }
+function u16Bytes(v, le) {
+  const b = new Uint8Array(2);
+  new DataView(b.buffer).setUint16(0, v, le);
+  return b;
+}
 
 // ---------- TIFF / EXIF ----------
 
@@ -36,6 +41,7 @@ export function buildTiff(spec = {}) {
   const le = spec.le !== false;
   const ascii = (tag, value) => ({ tag, type: 2, count: value.length + 1, data: concatBytes([bytesOf(value), new Uint8Array([0])]) });
   const ifd0 = [];
+  if (spec.orientation !== undefined) ifd0.push({ tag: 0x0112, type: 3, count: 1, data: u16Bytes(spec.orientation, le) });
   if (spec.make) ifd0.push(ascii(0x010f, spec.make));
   if (spec.model) ifd0.push(ascii(0x0110, spec.model));
   if (spec.software) ifd0.push(ascii(0x0131, spec.software));

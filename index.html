@@ -17,14 +17,13 @@
 <meta property="og:locale" content="ko_KR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary">
-<meta name="google-adsense-account" content="ca-pub-9123074917105769">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"사진·영상 메타데이터 클리너","alternateName":"Photo & Video Metadata Cleaner","url":"https://jjoljjol.github.io/local-meta-cleaner/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":["ko","en"],"description":"Remove GPS, device and capture-time metadata from photos and videos locally in your browser.","author":{"@type":"Organization","name":"AIorSI"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["100% in-browser processing, 0 upload","Lossless metadata removal for JPG, PNG, WebP, HEIC, MP4, MOV","Before/after metadata report with risk badges","ZIP download"]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"정말 100% 브라우저 안에서 처리되나요?","acceptedAnswer":{"@type":"Answer","text":"네. 이 앱에는 업로드 코드가 없습니다. 사진·영상은 기기 메모리에만 있고, 정리된 파일도 기기에서 만듭니다."}},{"@type":"Question","name":"정리하면 화질이 떨어지나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 메타데이터 세그먼트와 청크를 바이트 수준에서 떼어 내며 다시 인코딩하지 않아 픽셀이 그대로입니다."}},{"@type":"Question","name":"C2PA가 무엇인가요? 남겨야 하나요?","acceptedAnswer":{"@type":"Answer","text":"C2PA는 파일의 출처를 기록한 서명입니다. 프라이버시를 위해 지울 수 있지만, 출처 증명이 필요한 파일은 남겨 두세요."}},{"@type":"Question","name":"SynthID나 플랫폼 AI 라벨도 지워지나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. SynthID, 플랫폼 AI 라벨, 픽셀 안의 워터마크는 이 도구로 지워지지 않습니다."}}]},{"@type":"HowTo","name":"사진·영상에서 메타데이터 제거하기","totalTime":"PT1M","tool":[{"@type":"HowToTool","name":"Modern web browser"}],"step":[{"@type":"HowToStep","name":"파일 추가","text":"사진·영상을 끌어다 놓거나 파일·폴더 선택을 누릅니다."},{"@type":"HowToStep","name":"리포트 확인","text":"파일별 제거 전/후 항목과 위험 배지를 확인합니다."},{"@type":"HowToStep","name":"다운로드","text":"정리된 파일을 개별 다운로드하거나 ZIP으로 한꺼번에 받습니다."}]}]}
 </script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css?v=0.2.1">
+<link rel="stylesheet" href="./styles.css?v=0.2.2">
 </head>
 <body data-app-title="사진·영상 메타데이터 클리너">
 <header class="site-header">
@@ -120,7 +119,6 @@
   <p><span data-i18n="footer.note">모든 처리는 브라우저 안에서 이루어집니다. 파일은 이 기기 밖으로 나가지 않습니다.</span></p>
   <p><span data-brand>AIorSI</span> · <a href="./privacy.html" data-i18n="footer.privacy">개인정보처리방침</a> · <a href="./terms.html" data-i18n="footer.terms">이용약관</a> · <a href="https://github.com/jjoljjol/local-meta-cleaner" data-i18n="footer.github">GitHub</a></p>
 </footer>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9123074917105769" crossorigin="anonymous"></script>
-<script type="module" src="./app.js?v=0.2.1"></script>
+<script type="module" src="./app.js?v=0.2.2"></script>
 </body>
 </html>

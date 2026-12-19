@@ -63,18 +63,20 @@ test('sticky header is released on narrow mobile viewports', () => {
   assert.match(css, /\.site-header\{[^}]*position:sticky;top:0/);
 });
 
-test('cache and asset versions are bumped together to 0.2.1', () => {
+test('cache and asset versions are bumped together to 0.2.2', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '0.2.1');
+  assert.equal(pkg.version, '0.2.2');
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'aiorsi-local-meta-cleaner-v0\.2\.1';/);
-  assert.match(sw, /styles\.css\?v=0\.2\.1/);
-  assert.match(sw, /app\.js\?v=0\.2\.1/);
+  assert.match(sw, /const CACHE = 'aiorsi-local-meta-cleaner-v0\.2\.2';/);
+  assert.match(sw, /styles\.css\?v=0\.2\.2/);
+  assert.match(sw, /app\.js\?v=0\.2\.2/);
   for (const name of ['index.html', 'privacy.html', 'terms.html']) {
     const html = read(name);
-    assert.match(html, /styles\.css\?v=0\.2\.1/);
+    assert.match(html, /styles\.css\?v=0\.2\.2/);
     assert.equal(html.includes('0.2.0'), false, `${name} still mentions 0.2.0`);
+    assert.equal(html.includes('0.2.1'), false, `${name} still mentions 0.2.1`);
   }
-  assert.match(read('index.html'), /app\.js\?v=0\.2\.1/);
+  assert.match(read('index.html'), /app\.js\?v=0\.2\.2/);
   assert.equal(read('README.md').includes('0.2.0'), false);
+  assert.equal(read('README.md').includes('0.2.1'), false);
 });
