@@ -3,43 +3,124 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>사진·영상 메타데이터 클리너 · AIorSI</title>
-<meta name="description" content="Remove GPS and device metadata from photos and videos locally in your browser.">
+<title>사진·영상 메타데이터 클리너 — 사진 위치정보 제거 · Remove GPS metadata · AIorSI</title>
+<meta name="description" content="사진·영상의 GPS·기기·촬영 시각 메타데이터를 서버 업로드 없이 브라우저 안에서 제거합니다. 파일별 제거 전/후 리포트와 ZIP 다운로드. Remove GPS and device metadata from photos and videos in your browser — 0 upload.">
 <link rel="canonical" href="https://jjoljjol.github.io/local-meta-cleaner/">
+<link rel="alternate" hreflang="ko" href="https://jjoljjol.github.io/local-meta-cleaner/">
+<link rel="alternate" hreflang="en" href="https://jjoljjol.github.io/local-meta-cleaner/?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://jjoljjol.github.io/local-meta-cleaner/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="사진·영상 메타데이터 클리너 · AIorSI">
-<meta property="og:description" content="Remove GPS and device metadata from photos and videos locally in your browser.">
+<meta property="og:description" content="GPS·기기·촬영 시각 메타데이터를 브라우저 안에서만 제거하고 제거 전/후 리포트와 ZIP을 내려줍니다. 업로드 0.">
 <meta property="og:url" content="https://jjoljjol.github.io/local-meta-cleaner/">
 <meta property="og:site_name" content="AIorSI">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary">
 <meta name="google-adsense-account" content="ca-pub-9123074917105769">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "사진·영상 메타데이터 클리너", "url": "https://jjoljjol.github.io/local-meta-cleaner/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "inLanguage": "ko", "description": "Remove GPS and device metadata from photos and videos locally in your browser.", "author": {"@type": "Organization", "name": "AIorSI"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"사진·영상 메타데이터 클리너","alternateName":"Photo & Video Metadata Cleaner","url":"https://jjoljjol.github.io/local-meta-cleaner/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":["ko","en"],"description":"Remove GPS, device and capture-time metadata from photos and videos locally in your browser.","author":{"@type":"Organization","name":"AIorSI"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["100% in-browser processing, 0 upload","Lossless metadata removal for JPG, PNG, WebP, HEIC, MP4, MOV","Before/after metadata report with risk badges","ZIP download"]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"정말 100% 브라우저 안에서 처리되나요?","acceptedAnswer":{"@type":"Answer","text":"네. 이 앱에는 업로드 코드가 없습니다. 사진·영상은 기기 메모리에만 있고, 정리된 파일도 기기에서 만듭니다."}},{"@type":"Question","name":"정리하면 화질이 떨어지나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 메타데이터 세그먼트와 청크를 바이트 수준에서 떼어 내며 다시 인코딩하지 않아 픽셀이 그대로입니다."}},{"@type":"Question","name":"C2PA가 무엇인가요? 남겨야 하나요?","acceptedAnswer":{"@type":"Answer","text":"C2PA는 파일의 출처를 기록한 서명입니다. 프라이버시를 위해 지울 수 있지만, 출처 증명이 필요한 파일은 남겨 두세요."}},{"@type":"Question","name":"SynthID나 플랫폼 AI 라벨도 지워지나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. SynthID, 플랫폼 AI 라벨, 픽셀 안의 워터마크는 이 도구로 지워지지 않습니다."}}]},{"@type":"HowTo","name":"사진·영상에서 메타데이터 제거하기","totalTime":"PT1M","tool":[{"@type":"HowToTool","name":"Modern web browser"}],"step":[{"@type":"HowToStep","name":"파일 추가","text":"사진·영상을 끌어다 놓거나 파일·폴더 선택을 누릅니다."},{"@type":"HowToStep","name":"리포트 확인","text":"파일별 제거 전/후 항목과 위험 배지를 확인합니다."},{"@type":"HowToStep","name":"다운로드","text":"정리된 파일을 개별 다운로드하거나 ZIP으로 한꺼번에 받습니다."}]}]}
+</script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=0.2.0">
 </head>
 <body data-app-title="사진·영상 메타데이터 클리너">
-<header class="site-header"><a class="brand" href="./"><span data-brand>AIorSI</span></a></header>
+<header class="site-header">
+  <a class="brand" href="./"><span data-brand>AIorSI</span> <span class="brand-app" data-i18n="app.title">사진·영상 메타데이터 클리너</span></a>
+  <div class="lang-switch" role="group" aria-label="Language / 언어">
+    <button type="button" class="lang-btn" data-lang="ko">한국어</button>
+    <button type="button" class="lang-btn" data-lang="en">English</button>
+  </div>
+</header>
 <main class="wrap">
-<p class="badge">Phase 0 · 스캐폴딩</p>
-<h1>사진·영상 메타데이터 클리너</h1>
-<p class="lead">파일을 서버에 올리지 않고 브라우저 안에서만 사진·영상의 GPS·기기·촬영시각 메타데이터를 제거하는 정적 PWA입니다.</p>
-<section class="card" aria-labelledby="about-title">
-<h2 id="about-title">소개</h2>
-<p>이 앱은 <span data-brand>AIorSI</span>가 만드는 정적 웹앱입니다. 서버 없이 브라우저 안에서만 동작하며, 입력값과 파일을 서버로 보내지 않습니다.</p>
-</section>
-<section class="card" aria-labelledby="next-title">
-<h2 id="next-title">준비 중</h2>
-<p>공통 스캐폴딩이 준비되었습니다. 앱 기능은 다음 단계에서 구현됩니다.</p>
-<p><a class="btn" href="https://github.com/jjoljjol/local-meta-cleaner">저장소 보기</a></p>
-</section>
-<aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-summary"></aside>
-<aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-content"></aside>
+  <section class="hero">
+    <p class="eyebrow" data-i18n="hero.eyebrow">로컬 프라이버시 도구 · PWA</p>
+    <h1 data-i18n="hero.title">사진·영상에서 GPS·기기 정보를 지우세요</h1>
+    <p class="lead" data-i18n="hero.lead">위치·기기·촬영 시각 정보를 브라우저 안에서만 지웁니다. 파일은 기기 밖으로 나가지 않습니다. 업로드 없음, 가입 없음.</p>
+    <p class="promise"><span aria-hidden="true">🔒</span> <span data-i18n="badge.private">100% in your browser — 0 upload</span></p>
+  </section>
+
+  <section class="card notice" aria-labelledby="notice-title">
+    <h2 id="notice-title" data-i18n="notice.title">이 도구가 하는 일과 하지 않는 일</h2>
+    <ul class="plain-list">
+      <li data-i18n="notice.removes">지우는 것: GPS 위치, 기기 제조사·모델, 일련번호, 촬영 시각, 소프트웨어, 작성자·저작권, IPTC, XMP, 주석, C2PA(선택).</li>
+      <li data-i18n="notice.keeps">남기는 것: 픽셀과 화질(재인코딩 없음). ICC 색상 프로필은 기본 유지이며 옵션에서 지울 수 있습니다.</li>
+      <li data-i18n="notice.c2pa">C2PA 제작 이력 서명은 탐지 후 기본 제거합니다. 출처 증명이 필요한 파일은 남겨 두세요.</li>
+      <li class="warn" data-i18n="notice.notRemoved">지워지지 않는 것: SynthID, 플랫폼 자체 AI 라벨, 워터마크, 픽셀 안에 새겨진 정보. 이 도구는 프라이버시(위치·신원) 중심이며 AI 라벨을 숨기는 용도가 아닙니다.</li>
+    </ul>
+  </section>
+
+  <section class="card options" aria-labelledby="options-title">
+    <h2 id="options-title" data-i18n="options.title">옵션</h2>
+    <label class="check"><input type="checkbox" id="opt-icc"> <span data-i18n="options.icc">ICC 색상 프로필 제거 (색이 조금 달라질 수 있음)</span></label>
+    <label class="check"><input type="checkbox" id="opt-c2pa" checked> <span data-i18n="options.c2pa">C2PA 제작 이력 서명 제거</span></label>
+    <p class="hint" data-i18n="options.c2paHint">뉴스·법무·고객 작업물처럼 출처 증명이 필요한 파일은 이 옵션을 꺼 두세요.</p>
+  </section>
+
+  <section class="drop" id="drop-zone" aria-label="파일 놓는 영역" data-i18n-aria="drop.zone">
+    <p class="drop-icon" aria-hidden="true">🗂️</p>
+    <p class="drop-title" data-i18n="drop.title">사진·영상을 여기에 놓으세요</p>
+    <p class="hint" data-i18n="drop.hint">한도 문구 없음. 브라우저 메모리 안에서 하나씩 처리하므로 많은 파일은 기기 메모리에 따라 달라집니다.</p>
+    <div class="drop-actions">
+      <label class="btn" for="file-input" data-i18n="drop.files">파일 선택</label>
+      <label class="btn secondary" for="folder-input" data-i18n="drop.folder">폴더 선택</label>
+    </div>
+    <input type="file" id="file-input" class="sr-only" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4,video/quicktime,image/gif,.heic,.heif,.mov,.jpg,.jpeg,.png,.webp,.mp4,.gif">
+    <input type="file" id="folder-input" class="sr-only" webkitdirectory multiple>
+    <p class="formats" data-i18n="drop.formats">JPG · PNG · WebP · HEIC · MP4 · MOV — GIF는 탐지만</p>
+  </section>
+
+  <section class="card" id="summary-card" hidden aria-labelledby="summary-title">
+    <h2 id="summary-title" data-i18n="summary.title">요약</h2>
+    <dl class="stats">
+      <div><dt data-i18n="summary.files">파일</dt><dd id="stat-files">0</dd></div>
+      <div><dt data-i18n="summary.removed">제거한 항목</dt><dd id="stat-removed">0</dd></div>
+      <div><dt data-i18n="summary.kept">유지한 항목</dt><dd id="stat-kept">0</dd></div>
+      <div><dt data-i18n="summary.saved">줄어든 용량</dt><dd id="stat-saved">0 B</dd></div>
+    </dl>
+    <p class="promise small"><span aria-hidden="true">🔒</span> <span data-i18n="summary.uploaded">업로드 0바이트</span></p>
+    <div class="summary-actions">
+      <button type="button" class="btn" id="zip-btn" disabled data-i18n="actions.zip">ZIP 다운로드</button>
+      <button type="button" class="btn ghost" id="clear-btn" data-i18n="actions.clear">목록 지우기</button>
+    </div>
+    <p class="hint" id="progress" role="status" aria-live="polite" hidden></p>
+  </section>
+
+  <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-summary"></aside>
+
+  <section aria-labelledby="report-title">
+    <h2 id="report-title" data-i18n="report.title">제거 전·후 리포트</h2>
+    <p id="report-empty" class="empty" data-i18n="report.empty">사진·영상을 추가하면 제거 전·후 리포트가 여기에 표시됩니다.</p>
+    <ul id="report-list" class="report-list"></ul>
+  </section>
+
+  <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-report"></aside>
+
+  <section class="card" aria-labelledby="about-title">
+    <h2 id="about-title" data-i18n="about.title">왜 메타데이터를 지우나요?</h2>
+    <p data-i18n="about.p1">사진 메타데이터에는 언제, 어디서, 어떤 기기로 찍었는지가 들어 있습니다. 파일을 공유하면 눈에 보이지 않게 집·직장·아이 학교 위치까지 함께 나갈 수 있습니다.</p>
+    <p data-i18n="about.p2">이 도구는 브라우저 안에서 그 정보를 제거하고, 제거 전·후로 무엇이 있었는지 보여 주며, 정리된 파일을 ZIP으로 내려줍니다. 파일은 서버로 보내지 않습니다.</p>
+  </section>
+
+  <section class="card" aria-labelledby="faq-title">
+    <h2 id="faq-title" data-i18n="faq.title">자주 묻는 질문</h2>
+    <details><summary data-i18n="faq.q1">정말 100% 브라우저 안에서 처리되나요?</summary><p data-i18n="faq.a1">네. 이 앱에는 업로드 코드가 없습니다. 사진·영상은 기기 메모리에만 있고, 정리된 파일도 기기에서 만듭니다. 첫 방문 뒤에는 오프라인에서도 동작합니다.</p></details>
+    <details><summary data-i18n="faq.q2">정리하면 화질이 떨어지나요?</summary><p data-i18n="faq.a2">아니요. 메타데이터 세그먼트와 청크를 바이트 수준에서 떼어 냅니다. 이미지·영상을 다시 인코딩하지 않아 픽셀이 그대로입니다. 영상은 청크 오프셋을 다시 계산해 재생이 되도록 합니다.</p></details>
+    <details><summary data-i18n="faq.q3">C2PA가 무엇인가요? 남겨야 하나요?</summary><p data-i18n="faq.a3">C2PA(Content Credentials)는 파일의 출처를 기록한 서명입니다. 위 옵션으로 남길 수 있습니다. 프라이버시를 위해 지울 수 있지만, 출처 증명이 필요한 파일은 남겨 두세요.</p></details>
+    <details><summary data-i18n="faq.q4">SynthID나 플랫폼 AI 라벨도 지워지나요?</summary><p data-i18n="faq.a4">아니요. SynthID, 플랫폼 자체 AI 라벨, 픽셀 안의 워터마크는 이 도구로 지워지지 않습니다. 위치·신원 같은 프라이버시를 위한 도구이며 AI 라벨을 숨기는 용도가 아닙니다.</p></details>
+    <details><summary data-i18n="faq.q5">어떤 형식을 지원하나요?</summary><p data-i18n="faq.a5">JPG·PNG·WebP·HEIC·MP4·MOV를 지원합니다. GIF와 기타 파일은 탐지·리포트만 합니다. HEIC는 EXIF 위치를 안전하게 지울 수 있으면 제자리에서 지우고, 어려우면 리포트만 보여 줍니다.</p></details>
+    <details><summary data-i18n="faq.q6">파일 수 한도가 있나요?</summary><p data-i18n="faq.a6">고정된 한도는 없습니다. 파일은 브라우저 메모리 안에서 하나씩 처리하므로, 아주 많은 파일이나 큰 영상은 기기 메모리와 남은 저장 공간에 따라 달라집니다.</p></details>
+  </section>
+
+  <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-content"></aside>
 </main>
 <footer class="site-footer">
-<p><span data-brand>AIorSI</span> · <a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/jjoljjol/local-meta-cleaner">GitHub</a></p>
+  <p><span data-i18n="footer.note">모든 처리는 브라우저 안에서 이루어집니다. 파일은 이 기기 밖으로 나가지 않습니다.</span></p>
+  <p><span data-brand>AIorSI</span> · <a href="./privacy.html" data-i18n="footer.privacy">개인정보처리방침</a> · <a href="./terms.html" data-i18n="footer.terms">이용약관</a> · <a href="https://github.com/jjoljjol/local-meta-cleaner" data-i18n="footer.github">GitHub</a></p>
 </footer>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9123074917105769" crossorigin="anonymous"></script>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=0.2.0"></script>
 </body>
 </html>
