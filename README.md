@@ -6,7 +6,7 @@
 - 브랜드: AIorSI
 - 언어: 한국어 / English (페이지 내 언어 토글, `?lang=ko` / `?lang=en`)
 - 처리 방식: 서버 없음, 정적 GitHub Pages, 100% 브라우저 안에서 처리 (업로드 0)
-- 버전: 0.2.0 (MVP · Phase 1-4)
+- 버전: 0.2.1 (MVP · Phase 1-4)
 
 ## 기능
 
@@ -25,7 +25,7 @@
 | 다운로드 | 개별 다운로드 + ZIP(자체 store 방식 ZIP 작성기, UTF-8 파일명). 파일명 `원본명_clean.ext`, 충돌 시 `(2)`, `(3)` |
 | 정직한 고지 | SynthID·플랫폼 자체 AI 라벨·워터마크는 제거하지 않음. 프라이버시(위치·신원) 중심 포지셔닝 |
 | 프라이버시 | "100% in your browser — 0 upload" 배지. 앱 로직에 `fetch`/`XMLHttpRequest` 없음. 첫 방문 뒤 오프라인(PWA) 동작 |
-| PWA | `manifest.webmanifest` + `sw.js` 앱 셸 캐시(`aiorsi-local-meta-cleaner-v0.2.0`) |
+| PWA | `manifest.webmanifest` + `sw.js` 앱 셸 캐시(`aiorsi-local-meta-cleaner-v0.2.1`) |
 | SEO | canonical·hreflang(ko/en/x-default)·OG·JSON-LD(WebApplication/FAQPage/HowTo)·robots.txt·sitemap.xml |
 | 수익화 자리 | AdSense 메타·스크립트 + 숨김 광고 placeholder 3곳(`below-summary`, `below-report`, `below-content`) |
 
