@@ -1,6 +1,6 @@
-const CACHE = 'aiorsi-local-meta-cleaner-v0.2.0';
+const CACHE = 'aiorsi-local-meta-cleaner-v0.2.1';
 const SHELL = [
-  './', './index.html', './styles.css?v=0.2.0', './app.js?v=0.2.0', './app-core.js', './i18n.js',
+  './', './index.html', './styles.css?v=0.2.1', './app.js?v=0.2.1', './app-core.js', './i18n.js',
   './zip-core.js', './tiff-core.js', './exif-core.js', './bmff-core.js', './report-core.js',
   './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png',
   './privacy.html', './terms.html',

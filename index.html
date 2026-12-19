@@ -24,7 +24,7 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css?v=0.2.0">
+<link rel="stylesheet" href="./styles.css?v=0.2.1">
 </head>
 <body data-app-title="사진·영상 메타데이터 클리너">
 <header class="site-header">
@@ -45,7 +45,7 @@
   <section class="card notice" aria-labelledby="notice-title">
     <h2 id="notice-title" data-i18n="notice.title">이 도구가 하는 일과 하지 않는 일</h2>
     <ul class="plain-list">
-      <li data-i18n="notice.removes">지우는 것: GPS 위치, 기기 제조사·모델, 일련번호, 촬영 시각, 소프트웨어, 작성자·저작권, IPTC, XMP, 주석, C2PA(선택).</li>
+      <li data-i18n="notice.removes">지우는 것: GPS 위치, 기기 제조사·모델, 일련번호, 촬영 시각, 소프트웨어, 작성자·저작권, IPTC, XMP, 주석, C2PA(기본 켜짐, 옵션에서 해제 가능).</li>
       <li data-i18n="notice.keeps">남기는 것: 픽셀과 화질(재인코딩 없음). ICC 색상 프로필은 기본 유지이며 옵션에서 지울 수 있습니다.</li>
       <li data-i18n="notice.c2pa">C2PA 제작 이력 서명은 탐지 후 기본 제거합니다. 출처 증명이 필요한 파일은 남겨 두세요.</li>
       <li class="warn" data-i18n="notice.notRemoved">지워지지 않는 것: SynthID, 플랫폼 자체 AI 라벨, 워터마크, 픽셀 안에 새겨진 정보. 이 도구는 프라이버시(위치·신원) 중심이며 AI 라벨을 숨기는 용도가 아닙니다.</li>
@@ -62,7 +62,7 @@
   <section class="drop" id="drop-zone" aria-label="파일 놓는 영역" data-i18n-aria="drop.zone">
     <p class="drop-icon" aria-hidden="true">🗂️</p>
     <p class="drop-title" data-i18n="drop.title">사진·영상을 여기에 놓으세요</p>
-    <p class="hint" data-i18n="drop.hint">한도 문구 없음. 브라우저 메모리 안에서 하나씩 처리하므로 많은 파일은 기기 메모리에 따라 달라집니다.</p>
+    <p class="hint" data-i18n="drop.hint">개수 한도 없음. 브라우저 메모리 안에서 하나씩 처리하므로 많은 파일은 기기 메모리에 따라 달라집니다.</p>
     <div class="drop-actions">
       <label class="btn" for="file-input" data-i18n="drop.files">파일 선택</label>
       <label class="btn secondary" for="folder-input" data-i18n="drop.folder">폴더 선택</label>
@@ -121,6 +121,6 @@
   <p><span data-brand>AIorSI</span> · <a href="./privacy.html" data-i18n="footer.privacy">개인정보처리방침</a> · <a href="./terms.html" data-i18n="footer.terms">이용약관</a> · <a href="https://github.com/jjoljjol/local-meta-cleaner" data-i18n="footer.github">GitHub</a></p>
 </footer>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9123074917105769" crossorigin="anonymous"></script>
-<script type="module" src="./app.js?v=0.2.0"></script>
+<script type="module" src="./app.js?v=0.2.1"></script>
 </body>
 </html>

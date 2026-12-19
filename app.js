@@ -182,10 +182,14 @@ function renderCard(entry) {
     : `${t(state.lang, 'card.removed', { n: r.removed.length })} · ${t(state.lang, 'card.kept', { n: r.kept.length })}`;
   actions.append(el('span', 'counts', counts));
   if (r.cleanable && r.bytes && !r.detectOnly) {
+    const dlWrap = el('div', 'download-wrap');
+    // Same entry.outName (makeCleanName) is shown here and handed to a.download below.
+    dlWrap.append(el('span', 'out-name', t(state.lang, 'card.savedAs', { name: entry.outName })));
     const dl = el('button', 'btn small', t(state.lang, 'card.download'));
     dl.type = 'button';
     dl.addEventListener('click', () => saveBlob(new Blob([r.bytes], { type: MIME[r.format] || 'application/octet-stream' }), entry.outName));
-    actions.append(dl);
+    dlWrap.append(dl);
+    actions.append(dlWrap);
   }
   li.append(actions);
   return li;
