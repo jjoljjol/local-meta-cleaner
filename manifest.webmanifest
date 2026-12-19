@@ -1,0 +1,15 @@
+{
+  "name": "사진·영상 메타데이터 클리너 · AIorSI",
+  "short_name": "사진·영상 메타 클리너",
+  "description": "Remove GPS and device metadata from photos and videos locally in your browser.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0d9488",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
